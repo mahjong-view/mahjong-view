@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>麻雀成績 閲覧ページ</title>
+<style>
+  :root{
+    --bg:#faf5ea; --surface:#fffdf7; --surface-alt:#f3ecdb; --text:#26221a; --dim:#6b6252;
+    --border:#e0d5bd; --accent:#1f3864; --accent-soft:#2e5395; --gold:#c9a227; --neg:#b3392e; --pos:#1f3864;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",system-ui,sans-serif;line-height:1.6}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  header{background:var(--accent);color:#fff;padding:22px 16px 20px}
+  .header-inner{max-width:960px;margin:0 auto}
+  header h1{margin:0;font-size:26px;line-height:1.3;letter-spacing:.02em;font-weight:800}
+  header p{margin:6px 0 0;font-size:13px;color:#dbe4f5}
+  .wrap{max-width:960px;margin:0 auto;padding:16px 14px 40px}
+  .notice{background:#fff8e1;border:1px solid #e6cf7a;color:#5c4a12;border-radius:10px;padding:10px 14px;font-size:13px;display:flex;gap:8px;align-items:flex-start}
+  .notice strong{white-space:nowrap}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 12px;font-size:13px}
+  .chip b{color:var(--accent)}
+  section{margin-top:26px}
+  h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px;color:var(--accent)}
+  h2::before{content:"";width:5px;height:20px;background:var(--gold);border-radius:3px;display:inline-block}
+  .sub{font-size:13px;color:var(--dim);margin:0 0 12px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .empty{border:1.5px dashed var(--border);background:var(--surface);border-radius:12px;padding:28px 16px;text-align:center}
+  .empty .big{font-size:16px;font-weight:700;margin:0}
+  .empty .small{font-size:13px;color:var(--dim);margin:6px 0 0}
+  .members{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+  .member{background:var(--surface-alt);border:1px solid var(--border);border-radius:999px;padding:4px 14px;font-size:14px;font-weight:600}
+  /* Ranking table: fixed rank/name pane + horizontally scrolling stats pane.
+     (No position:sticky inside the scroller: on iPhone that made the fixed
+     columns overlap the scrolling text and the table spring back before
+     reaching the rightmost columns.) */
+  .table-scroll{overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+  table{border-collapse:separate;border-spacing:0;width:100%;min-width:840px;font-size:14px}
+  th,td{padding:10px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #eee3c8}
+  th{background:var(--surface-alt);color:var(--accent);font-size:12px;font-weight:700}
+  td.name,th.name{text-align:left;font-weight:700}
+  .rank-wrap{display:flex;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
+  .rank-fixed{flex:none;background:var(--surface);box-shadow:6px 0 8px -6px rgba(0,0,0,.18);position:relative;z-index:1}
+  .rank-scroll{flex:1;min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+  .rank-wrap table{width:auto;min-width:0}
+  .rank-scroll table{width:100%;min-width:730px}
+  .rank-wrap th{height:41px}
+  .rank-wrap td{height:47px}
+  .rank-wrap tbody tr:last-child td{border-bottom:none}
+  .rank-badge{display:inline-flex;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;background:var(--surface-alt);font-weight:800;font-size:13px}
+  tr.top1 .rank-badge{background:var(--gold);color:#fff}
+  .pos{color:var(--pos);font-weight:700}.neg{color:var(--neg);font-weight:700}
+  .scroll-hint{font-size:12px;color:var(--dim);margin:6px 2px 0}
+  /* Personal cards */
+  .pgrid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:640px){.pgrid{grid-template-columns:1fr 1fr}}
+  .pcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+  .pcard h3{margin:0 0 10px;font-size:16px;color:var(--accent);display:flex;justify-content:space-between;align-items:baseline}
+  .pcard h3 .total{font-size:20px}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:var(--surface-alt);border-radius:8px;padding:8px 6px;text-align:center}
+  .stat .k{font-size:11px;color:var(--dim);display:block}
+  .stat .v{font-size:15px;font-weight:700}
+  .ops-strip{display:flex;gap:8px;margin-bottom:10px}
+  .ops-item{flex:1;background:#eaf0fa;border:1px solid #c7d4ec;border-radius:8px;padding:8px 6px;text-align:center}
+  .ops-item .k{font-size:11px;color:var(--accent);font-weight:700;display:block}
+  .ops-item .v{font-size:19px;font-weight:800;color:var(--accent)}
+  .ops-cell{font-weight:800;color:var(--accent)}
+  /* Monthly + history */
+  .mtable{min-width:0}
+  .mtable th,.mtable td{text-align:right}
+  .mtable th:first-child,.mtable td:first-child{text-align:left}
+  .hist-item{border-bottom:1px solid #eee3c8;padding:12px 0}
+  .hist-item:last-child{border-bottom:none}
+  .hist-date{font-weight:700;color:var(--accent);font-size:14px;margin-bottom:6px}
+  .hist-rows{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:13px}
+  @media(min-width:640px){.hist-rows{grid-template-columns:repeat(4,1fr)}}
+  .hist-row{display:flex;justify-content:space-between;gap:8px;background:var(--surface-alt);border-radius:6px;padding:5px 8px}
+  footer{margin-top:32px;font-size:12px;color:var(--dim);text-align:center;line-height:1.8}
+  svg text{font-family:inherit}
+  button,[role="button"],select,summary{min-height:2rem}
+
+  .compat-btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .compat-btn{background:var(--surface);border:1.5px solid var(--border);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:700;color:var(--dim);cursor:pointer;font-family:inherit}
+  .compat-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .compat-table{min-width:0}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+  .tag-good{background:#e3f0e6;color:#2e7d4f}
+  .tag-bad{background:#f9e4e1;color:var(--neg)}
+  .tag-tie{background:#eef0f4;color:#5a6472}
+  .mvp-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .mvp-chip{background:#fdf6dd;border:1px solid #e6cf7a;border-radius:10px;padding:8px 14px;font-size:14px}
+  .mvp-chip b{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <h1>麻雀成績</h1>
+    <p>みんなの対局成績をまとめた閲覧ページです</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="notice" role="note">
+    <span aria-hidden="true">👀</span>
+    <div><strong>閲覧専用ページです。</strong>ここでは成績を見ることだけができます（入力・編集はできません）。成績は定期的に更新されます。<span id="syncStatus" style="display:block;margin-top:2px"></span></div>
+  </div>
+
+  <div class="meta-row num">
+    <span class="chip">登録メンバー <b id="memberCount">5人</b></span>
+    <span class="chip">総対局数 <b id="gameCount">0局</b></span>
+    <span class="chip">最終更新 <b id="updatedAt">2026年12月26日</b></span>
+  </div>
+
+  <!-- ランキング -->
+  <section aria-labelledby="h-ranking">
+    <h2 id="h-ranking">ランキング</h2>
+    <p class="sub">合計ポイント順です。表は横にスワイプすると、1着〜4着の回数・連対率・ラス回避率・平均順位・麻雀OPS・麻雀OPS+も見られます。麻雀OPS ＝ 勝率 ＋ 連対率、麻雀OPS+ ＝ 勝率 ＋ 連対率 ＋ ラス回避率です。</p>
+    <div id="rankingArea"></div>
+  </section>
+
+  <!-- 最高スコア -->
+  <section aria-labelledby="h-topscore">
+    <h2 id="h-topscore">最高スコア</h2>
+    <p class="sub">1局の素点が高かった順のトップ5です（同じ人が何回でも入ります）。</p>
+    <div id="topScoreArea"></div>
+  </section>
+
+  <!-- 累計グラフ -->
+  <section aria-labelledby="h-chart">
+    <h2 id="h-chart">累計ポイント推移</h2>
+    <p class="sub">対局ごとの累計ポイントの折れ線グラフです。</p>
+    <div id="chartArea"></div>
+  </section>
+
+  <!-- 個人成績 -->
+  <section aria-labelledby="h-personal">
+    <h2 id="h-personal">個人成績</h2>
+    <p class="sub">メンバー1人ひとりの詳しい成績です。麻雀OPS ＝ 勝率 ＋ 連対率、麻雀OPS+ ＝ 勝率 ＋ 連対率 ＋ ラス回避率です。</p>
+    <div id="personalArea"></div>
+  </section>
+
+  <!-- 相性表 -->
+  <section aria-labelledby="h-compat">
+    <h2 id="h-compat">相性表</h2>
+    <p class="sub">名前を選ぶと、同卓した相手ごとの平均pt・平均着順・相手より上の着順だった割合が見られます。「好相性／苦手」は相手より上の着順だった割合（「相手より上」）が高い／低い相手につきます。同率の場合は「同率」と表示されます。</p>
+    <div id="compatArea"></div>
+  </section>
+
+  <!-- 月間成績 -->
+  <section aria-labelledby="h-monthly">
+    <h2 id="h-monthly">月間成績</h2>
+    <p class="sub">月ごとの試合数と合計ポイントです。月間MVPはその月の合計ポイントが一番高かった人です。</p>
+    <div id="monthlyArea"></div>
+  </section>
+
+  <!-- 対局履歴 -->
+  <section aria-labelledby="h-history">
+    <h2 id="h-history">対局履歴</h2>
+    <p class="sub">これまでの対局一覧です。各プレイヤーの素点とポイントを表示しています。</p>
+    <div id="historyArea"></div>
+  </section>
+
+  <footer>
+    ルール：25000点持ち・30000点返し／ウマ 10-5-−5-−10／ポイントは整数表示<br>
+    このページは閲覧専用です。記録の入力は管理者が行っています。
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   設定
+   SUPABASE_PUBLISHABLE_KEY にキーを入れると、ページを開くたびに
+   Supabase から最新の成績を取得して表示します。
+   空文字の間は取得をスキップし、下のフォールバックデータを表示します。
+   ============================================================ */
+const SUPABASE_URL = "https://zwegbuqxxjzeyovbwobw.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_zqXWaRXr2ToNVb86vqPXzg_NjoqL-N5";
+
+/* フォールバックデータ（取得できないときに表示する現在の全データ） */
+var FALLBACK_DATA = {
+  players: [
+    { id: 1, name: "朱恩" },
+    { id: 2, name: "陽馬" },
+    { id: 3, name: "晴翔" },
+    { id: 4, name: "皐希" },
+    { id: 5, name: "邑真" }
+  ],
+  games: [
+    { date: "2026-12-19", id: 9, results: [
+      { playerId: 2, rank: 1, rawScore: 38400, points: 37 },
+      { playerId: 3, rank: 2, rawScore: 26100, points: 2 },
+      { playerId: 1, rank: 3, rawScore: 23500, points: -11 },
+      { playerId: 5, rank: 4, rawScore: 12000, points: -28 }
+    ] },
+    { date: "2026-12-20", id: 10, results: [
+      { playerId: 1, rank: 1, rawScore: 45700, points: 44 },
+      { playerId: 5, rank: 2, rawScore: 23200, points: -1 },
+      { playerId: 2, rank: 3, rawScore: 21500, points: -13 },
+      { playerId: 3, rank: 4, rawScore: 9600, points: -30 }
+    ] },
+    { date: "2026-12-24", id: 11, results: [
+      { playerId: 2, rank: 1, rawScore: 34200, points: 33 },
+      { playerId: 1, rank: 2, rawScore: 31100, points: 7 },
+      { playerId: 3, rank: 3, rawScore: 26700, points: -8 },
+      { playerId: 5, rank: 4, rawScore: 8000, points: -32 }
+    ] },
+    { date: "2026-12-25", id: 12, results: [
+      { playerId: 1, rank: 1, rawScore: 48500, points: 46 },
+      { playerId: 2, rank: 2, rawScore: 24200, points: 0 },
+      { playerId: 3, rank: 3, rawScore: 17200, points: -17 },
+      { playerId: 5, rank: 4, rawScore: 10100, points: -29 }
+    ] },
+    { date: "2026-12-25", id: 13, results: [
+      { playerId: 3, rank: 1, rawScore: 44100, points: 43 },
+      { playerId: 1, rank: 2, rawScore: 39800, points: 15 },
+      { playerId: 5, rank: 3, rawScore: 22000, points: -13 },
+      { playerId: 2, rank: 4, rawScore: -5900, points: -45 }
+    ] },
+    { date: "2026-12-25", id: 14, results: [
+      { playerId: 2, rank: 1, rawScore: 49300, points: 48 },
+      { playerId: 5, rank: 2, rawScore: 34400, points: 10 },
+      { playerId: 1, rank: 3, rawScore: 13000, points: -22 },
+      { playerId: 3, rank: 4, rawScore: 3300, points: -36 }
+    ] },
+    { date: "2026-12-25", id: 15, results: [
+      { playerId: 5, rank: 1, rawScore: 32000, points: 31 },
+      { playerId: 3, rank: 2, rawScore: 29600, points: 5 },
+      { playerId: 2, rank: 3, rawScore: 25000, points: -10 },
+      { playerId: 4, rank: 4, rawScore: 13400, points: -26 }
+    ] },
+    { date: "2026-12-26", id: 16, results: [
+      { playerId: 3, rank: 1, rawScore: 107500, points: 106 },
+      { playerId: 2, rank: 2, rawScore: 20500, points: -4 },
+      { playerId: 1, rank: 3, rawScore: 2500, points: -32 },
+      { playerId: 4, rank: 4, rawScore: -30500, points: -70 }
+    ] },
+    { date: "2026-12-26", id: 17, results: [
+      { playerId: 2, rank: 1, rawScore: 35700, points: 34 },
+      { playerId: 1, rank: 2, rawScore: 30200, points: 6 },
+      { playerId: 3, rank: 3, rawScore: 19800, points: -15 },
+      { playerId: 4, rank: 4, rawScore: 14300, points: -25 }
+    ] },
+    { date: "2026-12-26", id: 18, results: [
+      { playerId: 3, rank: 1, rawScore: 36500, points: 35 },
+      { playerId: 2, rank: 2, rawScore: 29500, points: 5 },
+      { playerId: 1, rank: 3, rawScore: 20100, points: -14 },
+      { playerId: 5, rank: 4, rawScore: 13900, points: -26 }
+    ] },
+    { date: "2026-12-26", id: 19, results: [
+      { playerId: 2, rank: 1, rawScore: 35100, points: 34 },
+      { playerId: 1, rank: 2, rawScore: 28800, points: 4 },
+      { playerId: 5, rank: 3, rawScore: 18600, points: -16 },
+      { playerId: 3, rank: 4, rawScore: 17500, points: -22 }
+    ] },
+    { date: "2026-12-26", id: 20, results: [
+      { playerId: 5, rank: 1, rawScore: 72300, points: 71 },
+      { playerId: 2, rank: 2, rawScore: 20800, points: -4 },
+      { playerId: 1, rank: 3, rawScore: 14700, points: -20 },
+      { playerId: 3, rank: 4, rawScore: -7800, points: -47 }
+    ] }
+  ],
+  updatedAt: "2026-12-26"
+};
+
+/* 相性表で選択中のプレイヤー（最新データに差し替わっても維持する） */
+var selectedCompatId = null;
+
+function isValidDateStr(s){
+  if(typeof s !== "string") return false;
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if(!m) return false;
+  var d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2]-1 && d.getUTCDate() === +m[3];
+}
+
+function fmtDateLabel(s){
+  var d = s.split("-");
+  return d[0] + "年" + parseInt(d[1], 10) + "月" + parseInt(d[2], 10) + "日";
+}
+
+/* 取得データ／フォールバック共通の検証と正規化。不正なデータなら null */
+function normalizeState(state){
+  if(!state || typeof state !== "object") return null;
+  if(!Array.isArray(state.players) || !state.players.length) return null;
+  if(!Array.isArray(state.games)) return null;
+  var players = [], seenIds = {};
+  for(var i = 0; i < state.players.length; i++){
+    var pl = state.players[i];
+    if(!pl || typeof pl !== "object") return null;
+    var pid = (typeof pl.id === "number" || typeof pl.id === "string") ? Number(pl.id) : NaN;
+    if(!isFinite(pid) || seenIds[pid]) return null;
+    if(typeof pl.name !== "string" || !pl.name.trim()) return null;
+    seenIds[pid] = true;
+    players.push({ id: pid, name: pl.name });
+  }
+  var games = [];
+  for(var gi = 0; gi < state.games.length; gi++){
+    var g = state.games[gi];
+    if(!g || typeof g !== "object" || !isValidDateStr(g.date)) return null;
+    if(!Array.isArray(g.results) || g.results.length < 3 || g.results.length > 4) return null;
+    var results = [], seenPlayers = {}, seenRanks = {};
+    for(var ri = 0; ri < g.results.length; ri++){
+      var r = g.results[ri];
+      if(!r || typeof r !== "object") return null;
+      var rpid = (typeof r.playerId === "number" || typeof r.playerId === "string") ? Number(r.playerId) : NaN;
+      var rank = Number(r.rank);
+      var raw = (typeof r.rawScore === "number") ? r.rawScore : r.raw;
+      if(!seenIds[rpid] || seenPlayers[rpid]) return null;
+      if(rank !== 1 && rank !== 2 && rank !== 3 && rank !== 4) return null;
+      if(seenRanks[rank]) return null;
+      if(typeof raw !== "number" || !isFinite(raw)) return null;
+      if(typeof r.points !== "number" || !isFinite(r.points)) return null;
+      seenPlayers[rpid] = true;
+      seenRanks[rank] = true;
+      results.push({ playerId: rpid, rank: rank, raw: raw, points: r.points });
+    }
+    var gid = (typeof g.id === "number" && isFinite(g.id)) ? g.id : null;
+    games.push({ date: g.date, id: gid, results: results });
+  }
+  return {
+    players: players,
+    games: games,
+    updatedAt: isValidDateStr(state.updatedAt) ? state.updatedAt : null
+  };
+}
+
+/* 対局の並び順：日付順、同日は id 順（id が無ければ元の順序） */
+function compareGamesAsc(a, b){
+  if(a.date !== b.date) return a.date < b.date ? -1 : 1;
+  if(a.id !== null && b.id !== null && a.id !== b.id) return a.id - b.id;
+  return 0;
+}
+
+/* 表示中データ（まずフォールバックを表示し、取得できたら差し替える） */
+var DATA = normalizeState(FALLBACK_DATA);
+
+var COLORS = ["#1f3864","#c9a227","#b3392e","#2e7d4f","#7a4fa3","#c2610f","#0f766e","#555555"];
+function colorOf(idx){ return COLORS[idx % COLORS.length]; }
+function fmtPt(v){ return (v>0?"+":"") + v; }
+function fmtPct(v){ return (v*100).toFixed(1) + "%"; }
+function fmtOps(v){ return v.toFixed(3); }
+function fmtOpsPlus(v){ return v.toFixed(3); }
+function fmtNum(v){ return v.toLocaleString("ja-JP"); }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+function emptyBox(msg){
+  var members = DATA.players.map(function(p){ return '<span class="member">'+esc(p.name)+'</span>'; }).join("");
+  return '<div class="empty"><p class="big">まだ対局がありません</p>' +
+    (msg ? '<p class="small">'+esc(msg)+'</p>' : '') +
+    '<div class="members" aria-label="登録メンバー">'+members+'</div></div>';
+}
+
+/* --- 集計 --- */
+function computeStats(){
+  var stats = {};
+  DATA.players.forEach(function(p, i){
+    stats[p.id] = { id:p.id, name:p.name, color:colorOf(i), games:0, totalPt:0,
+      ranks:{1:0,2:0,3:0,4:0}, rawSum:0, maxRaw:null, minRaw:null, maxPt:null, recent:[], rankHist:[] };
+  });
+  var sorted = DATA.games.slice().sort(compareGamesAsc);
+  sorted.forEach(function(g){
+    g.results.forEach(function(r){
+      var s = stats[r.playerId]; if(!s) return;
+      s.games++; s.totalPt += r.points; s.ranks[r.rank] = (s.ranks[r.rank]||0)+1;
+      s.rawSum += r.raw;
+      s.maxRaw = s.maxRaw===null ? r.raw : Math.max(s.maxRaw, r.raw);
+      s.minRaw = s.minRaw===null ? r.raw : Math.min(s.minRaw, r.raw);
+      s.maxPt = s.maxPt===null ? r.points : Math.max(s.maxPt, r.points);
+      s.recent.push(r.points); s.rankHist.push(r.rank);
+    });
+  });
+  Object.keys(stats).forEach(function(k){
+    var s = stats[k];
+    s.avgPt = s.games ? s.totalPt / s.games : 0;
+    s.winRate = s.games ? s.ranks[1]/s.games : 0;
+    s.rentaiRate = s.games ? (s.ranks[1]+s.ranks[2])/s.games : 0;
+    s.lastAvoid = s.games ? (s.games - s.ranks[4])/s.games : 0;
+    s.avgRank = s.games ? (s.ranks[1]*1 + s.ranks[2]*2 + s.ranks[3]*3 + s.ranks[4]*4)/s.games : 0;
+    s.avgRaw = s.games ? Math.round(s.rawSum / s.games) : 0;
+    s.ops = s.winRate + s.rentaiRate;
+    s.opsPlus = s.winRate + s.rentaiRate + s.lastAvoid;
+
+    // 連勝（連続1着）・連敗（連続4着）
+    var cw=0, cl=0; s.maxWinStreak=0; s.maxLoseStreak=0;
+    s.rankHist.forEach(function(rk){
+      cw = rk===1 ? cw+1 : 0; cl = rk===4 ? cl+1 : 0;
+      if(cw>s.maxWinStreak) s.maxWinStreak=cw;
+      if(cl>s.maxLoseStreak) s.maxLoseStreak=cl;
+    });
+    s.curStreak = cw>0 ? cw+"連勝中" : cl>0 ? cl+"連敗中" : "—";
+    s.recent10 = s.recent.slice(-10).reduce(function(a,b){ return a+b; }, 0);
+  });
+  return stats;
+}
+
+function renderRanking(stats){
+  var area = document.getElementById("rankingArea");
+  if(!DATA.games.length){ area.innerHTML = emptyBox("対局が登録されると、ここにランキングが表示されます。"); return; }
+  var rows = Object.keys(stats).map(function(k){ return stats[k]; })
+    .sort(function(a,b){ return b.totalPt - a.totalPt || b.games - a.games; });
+  var fixedHtml = '<div class="rank-fixed"><table><thead><tr>' +
+    '<th style="text-align:center">順位</th><th class="name">名前</th>' +
+    '</tr></thead><tbody>';
+  var scrollHtml = '<div class="rank-scroll"><table><thead><tr>' +
+    '<th>合計pt</th><th>平均pt</th><th>試合数</th><th>勝率</th>' +
+    '<th>1着</th><th>2着</th><th>3着</th><th>4着</th><th>連対率</th><th>麻雀OPS</th><th>ラス回避率</th><th>麻雀OPS+</th><th>平均順位</th>' +
+    '</tr></thead><tbody>';
+  rows.forEach(function(s, i){
+    fixedHtml += '<tr class="'+(i===0?'top1':'')+' num">' +
+      '<td style="text-align:center"><span class="rank-badge">'+(i+1)+'</span></td>' +
+      '<td class="name">'+esc(s.name)+'</td></tr>';
+    scrollHtml += '<tr class="num">' +
+      '<td class="'+(s.totalPt>0?'pos':s.totalPt<0?'neg':'')+'">'+fmtPt(s.totalPt)+'</td>' +
+      '<td>'+(s.games ? s.avgPt.toFixed(1) : "—")+'</td>' +
+      '<td>'+s.games+'</td>' +
+      '<td>'+(s.games ? fmtPct(s.winRate) : "—")+'</td>' +
+      '<td>'+s.ranks[1]+'回</td><td>'+s.ranks[2]+'回</td><td>'+s.ranks[3]+'回</td><td>'+s.ranks[4]+'回</td>' +
+      '<td>'+(s.games ? fmtPct(s.rentaiRate) : "—")+'</td>' +
+      '<td class="ops-cell">'+(s.games ? fmtOps(s.ops) : "—")+'</td>' +
+      '<td>'+(s.games ? fmtPct(s.lastAvoid) : "—")+'</td>' +
+      '<td class="ops-cell">'+(s.games ? fmtOpsPlus(s.opsPlus) : "—")+'</td>' +
+      '<td>'+(s.games ? s.avgRank.toFixed(2) : "—")+'</td></tr>';
+  });
+  fixedHtml += '</tbody></table></div>';
+  scrollHtml += '</tbody></table></div>';
+  var html = '<div class="rank-wrap">' + fixedHtml + scrollHtml + '</div>' +
+    '<p class="scroll-hint">← 横にスワイプすると続きが見られます</p>';
+  area.innerHTML = html;
+}
+
+function renderTopScores(){
+  var area = document.getElementById("topScoreArea");
+  if(!DATA.games.length){ area.innerHTML = emptyBox("対局が登録されると、ここに最高スコアのトップ5が表示されます。"); return; }
+  var nameOf = {}; DATA.players.forEach(function(p){ nameOf[p.id]=p.name; });
+  var colorIdx = {}; DATA.players.forEach(function(p, i){ colorIdx[p.id]=i; });
+  var entries = [];
+  DATA.games.forEach(function(g){
+    g.results.forEach(function(r){
+      entries.push({ playerId:r.playerId, raw:r.raw, points:r.points, rank:r.rank, date:g.date });
+    });
+  });
+  entries.sort(function(a,b){
+    return b.raw - a.raw || b.points - a.points || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  });
+  var top = entries.slice(0, 5);
+  var html = '<div class="card" style="padding:6px 16px">';
+  top.forEach(function(e, i){
+    var d = e.date.split("-");
+    var label = d[0]+"年"+parseInt(d[1],10)+"月"+parseInt(d[2],10)+"日";
+    html += '<div class="hist-item" style="display:flex;align-items:center;gap:12px">' +
+      '<span class="rank-badge" style="flex:none;'+(i===0?'background:var(--gold);color:#fff':'')+'">'+(i+1)+'</span>' +
+      '<span style="font-weight:700;font-size:15px;border-bottom:3px solid '+colorOf(colorIdx[e.playerId]||0)+'">'+esc(nameOf[e.playerId]||"")+'</span>' +
+      '<span class="num" style="margin-left:auto;text-align:right"><b style="font-size:17px">'+fmtNum(e.raw)+'点</b> ' +
+      '<span class="'+(e.points>0?'pos':e.points<0?'neg':'')+'">'+fmtPt(e.points)+' pt</span><br>' +
+      '<span style="font-size:12px;color:var(--dim)">'+label+'・'+e.rank+'着</span></span></div>';
+  });
+  html += '</div>';
+  area.innerHTML = html;
+}
+
+function renderChart(){
+  var area = document.getElementById("chartArea");
+  if(!DATA.games.length){ area.innerHTML = emptyBox("対局が増えると、ここに累計ポイントの推移グラフが表示されます。"); return; }
+  var sorted = DATA.games.slice().sort(compareGamesAsc);
+  var cum = {}; DATA.players.forEach(function(p){ cum[p.id]=[0]; });
+  sorted.forEach(function(g){
+    var delta = {}; g.results.forEach(function(r){ delta[r.playerId]=r.points; });
+    DATA.players.forEach(function(p){ var prev = cum[p.id][cum[p.id].length-1]; cum[p.id].push(prev + (delta[p.id]||0)); });
+  });
+  var n = sorted.length, W = 720, H = 300, padL = 44, padR = 14, padT = 16, padB = 30;
+  var all = []; Object.keys(cum).forEach(function(k){ all = all.concat(cum[k]); });
+  var maxV = Math.max.apply(null, all.concat([0])), minV = Math.min.apply(null, all.concat([0]));
+  var span = (maxV - minV) || 1; maxV += span*0.08; minV -= span*0.08;
+  function X(i){ return padL + (W-padL-padR) * (n===0?0:i/n); }
+  function Y(v){ return padT + (H-padT-padB) * (maxV - v) / (maxV - minV); }
+  var svg = '<div class="card" style="padding:10px 8px 4px"><svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="累計ポイント推移グラフ">';
+  // gridlines
+  for(var gi=0; gi<=4; gi++){ var v = minV + (maxV-minV)*gi/4; var y = Y(v);
+    svg += '<line x1="'+padL+'" y1="'+y+'" x2="'+(W-padR)+'" y2="'+y+'" stroke="#e7dcbf" stroke-width="1"/>' +
+           '<text x="'+(padL-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="#6b6252">'+Math.round(v)+'</text>'; }
+  if(minV < 0 && maxV > 0){ svg += '<line x1="'+padL+'" y1="'+Y(0)+'" x2="'+(W-padR)+'" y2="'+Y(0)+'" stroke="#c9a227" stroke-width="1.5"/>'; }
+  DATA.players.forEach(function(p, idx){
+    var pts = cum[p.id].map(function(v,i){ return X(i).toFixed(1)+","+Y(v).toFixed(1); }).join(" ");
+    svg += '<polyline fill="none" stroke="'+colorOf(idx)+'" stroke-width="2.5" points="'+pts+'"/>';
+    var last = cum[p.id][cum[p.id].length-1];
+    svg += '<circle cx="'+X(n)+'" cy="'+Y(last)+'" r="3.5" fill="'+colorOf(idx)+'"/>';
+  });
+  svg += '<text x="'+padL+'" y="'+(H-8)+'" font-size="11" fill="#6b6252">スタート</text>' +
+         '<text x="'+(W-padR)+'" y="'+(H-8)+'" text-anchor="end" font-size="11" fill="#6b6252">'+n+'局目</text></svg>';
+  var legend = DATA.players.map(function(p, idx){
+    var last = cum[p.id][cum[p.id].length-1];
+    return '<span class="chip"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+colorOf(idx)+';margin-right:5px"></span>'+esc(p.name)+' <b class="num">'+fmtPt(last)+'</b></span>';
+  }).join("");
+  svg += '<div class="meta-row" style="margin:8px 4px 10px">'+legend+'</div></div>';
+  area.innerHTML = svg;
+}
+
+function renderPersonal(stats){
+  var area = document.getElementById("personalArea");
+  if(!DATA.games.length){ area.innerHTML = emptyBox("対局が登録されると、メンバーごとの詳しい成績が表示されます。"); return; }
+  var list = Object.keys(stats).map(function(k){ return stats[k]; }).sort(function(a,b){ return b.totalPt - a.totalPt; });
+  var html = '<div class="pgrid">';
+  list.forEach(function(s){
+    function stat(k, v){ return '<div class="stat"><span class="k">'+k+'</span><span class="v num">'+v+'</span></div>'; }
+    html += '<div class="pcard"><h3><span style="border-bottom:3px solid '+s.color+'">'+esc(s.name)+'</span>' +
+      '<span class="total num '+(s.totalPt>0?'pos':s.totalPt<0?'neg':'')+'">'+fmtPt(s.totalPt)+' pt</span></h3>' +
+      '<div class="ops-strip">' +
+      '<div class="ops-item"><span class="k">麻雀OPS</span><span class="v num">'+(s.games ? fmtOps(s.ops) : "—")+'</span></div>' +
+      '<div class="ops-item"><span class="k">麻雀OPS+</span><span class="v num">'+(s.games ? fmtOpsPlus(s.opsPlus) : "—")+'</span></div>' +
+      '</div><div class="stat-grid">' +
+      stat("試合数", s.games+"試合") + stat("平均pt", s.games?s.avgPt.toFixed(1):"—") + stat("平均順位", s.games?s.avgRank.toFixed(2):"—") +
+      stat("1着", s.ranks[1]+"回") + stat("2着", s.ranks[2]+"回") + stat("3着", s.ranks[3]+"回") +
+      stat("4着", s.ranks[4]+"回") + stat("勝率", s.games?fmtPct(s.winRate):"—") + stat("連対率", s.games?fmtPct(s.rentaiRate):"—") +
+      stat("ラス回避率", s.games?fmtPct(s.lastAvoid):"—") + stat("平均素点", s.games?fmtNum(s.avgRaw):"—") + stat("最高素点", s.maxRaw===null?"—":fmtNum(s.maxRaw)) +
+      stat("最低素点", s.minRaw===null?"—":fmtNum(s.minRaw)) + stat("最高pt", s.maxPt===null?"—":fmtPt(s.maxPt)) + stat("直近10試合", fmtPt(s.recent10)+" pt") +
+      stat("最長連勝", s.games?s.maxWinStreak+"連勝":"—") + stat("最長連敗", s.games?s.maxLoseStreak+"連敗":"—") + stat("現在の連続", s.games?s.curStreak:"—") +
+      '</div></div>';
+  });
+  html += '</div>';
+  area.innerHTML = html;
+}
+
+function renderMonthly(){
+  var area = document.getElementById("monthlyArea");
+  if(!DATA.games.length){ area.innerHTML = emptyBox("対局が登録されると、月ごとの成績が自動で集計されます。"); return; }
+  var months = {};
+  DATA.games.forEach(function(g){
+    var key = g.date.slice(0,7); if(!months[key]) months[key] = {};
+    g.results.forEach(function(r){ if(!months[key][r.playerId]) months[key][r.playerId]={games:0,pt:0}; months[key][r.playerId].games++; months[key][r.playerId].pt += r.points; });
+  });
+  var keys = Object.keys(months).sort();
+  var nameOf = {}; DATA.players.forEach(function(p){ nameOf[p.id]=p.name; });
+  var mvpCount = {};
+  var mvpHtml = '<div class="mvp-row">';
+  keys.forEach(function(k){
+    var best = null;
+    Object.keys(months[k]).forEach(function(pid){
+      var m = months[k][pid];
+      if(!best || m.pt > best.pt) best = { id:pid, pt:m.pt };
+    });
+    if(best){
+      mvpCount[best.id] = (mvpCount[best.id]||0) + 1;
+      var parts = k.split("-");
+      mvpHtml += '<span class="mvp-chip">👑 ' + parts[0] + '年' + parseInt(parts[1],10) + '月 MVP <b>' + esc(nameOf[best.id]) + '</b> <span class="num">' + fmtPt(best.pt) + ' pt</span></span>';
+    }
+  });
+  var countParts = DATA.players.filter(function(p){ return mvpCount[p.id]; })
+    .map(function(p){ return esc(p.name) + ' ' + mvpCount[p.id] + '回'; });
+  if(countParts.length) mvpHtml += '<span class="mvp-chip">通算MVP回数：<b>' + countParts.join('・') + '</b></span>';
+  mvpHtml += '</div>';
+  var html = mvpHtml + '<div class="table-scroll"><table class="mtable" style="min-width:520px"><thead><tr><th>月</th>' +
+    DATA.players.map(function(p){ return '<th>'+esc(p.name)+'（試合数 / pt）</th>'; }).join("") + '</tr></thead><tbody>';
+  keys.forEach(function(k){
+    var parts = k.split("-"); var label = parts[0]+"年"+parseInt(parts[1],10)+"月";
+    html += '<tr class="num"><td style="font-weight:700;color:var(--accent)">'+label+'</td>' +
+      DATA.players.map(function(p){ var m = months[k][p.id]; return '<td>'+(m ? m.games+'試合 / <span class="'+(m.pt>0?'pos':m.pt<0?'neg':'')+'">'+fmtPt(m.pt)+'</span>' : "—")+'</td>'; }).join("") + '</tr>';
+  });
+  html += '</tbody></table></div>';
+  area.innerHTML = html;
+}
+
+
+function renderCompat(selectedId){
+  var area = document.getElementById("compatArea");
+  if(!DATA.games.length){ area.innerHTML = emptyBox("対局が登録されると、ここに相性表が表示されます。"); return; }
+  var played = {};
+  DATA.games.forEach(function(g){ g.results.forEach(function(r){ played[r.playerId]=true; }); });
+  var candidates = DATA.players.filter(function(p){ return played[p.id]; });
+  if(selectedId && played[selectedId]) selectedCompatId = selectedId;
+  if(!selectedCompatId || !played[selectedCompatId]) selectedCompatId = candidates[0].id;
+  selectedId = selectedCompatId;
+  var nameOf = {}; DATA.players.forEach(function(p){ nameOf[p.id]=p.name; });
+  var vs = {};
+  DATA.games.forEach(function(g){
+    var me = null;
+    g.results.forEach(function(r){ if(r.playerId===selectedId) me=r; });
+    if(!me) return;
+    g.results.forEach(function(r){
+      if(r.playerId===selectedId) return;
+      if(!vs[r.playerId]) vs[r.playerId]={games:0,pt:0,rankSum:0,above:0,wins:0};
+      var v=vs[r.playerId];
+      v.games++; v.pt+=me.points; v.rankSum+=me.rank;
+      if(me.rank<r.rank) v.above++;
+      if(me.rank===1) v.wins++;
+    });
+  });
+  var rows = Object.keys(vs).map(function(pid){
+    var v=vs[pid];
+    return { id:pid, name:nameOf[pid], games:v.games, avgPt:v.pt/v.games,
+             avgRank:v.rankSum/v.games, aboveRate:v.above/v.games, winRate:v.wins/v.games };
+  }).sort(function(a,b){ return b.aboveRate-a.aboveRate || b.avgPt-a.avgPt; });
+  // 相性判定：「相手より上」の割合が最も高い相手＝好相性、最も低い相手＝苦手（同率は全員に表示）
+  var maxAbove = rows.length ? Math.max.apply(null, rows.map(function(r){ return r.aboveRate; })) : 0;
+  var minAbove = rows.length ? Math.min.apply(null, rows.map(function(r){ return r.aboveRate; })) : 0;
+  var maxCount = rows.filter(function(r){ return r.aboveRate===maxAbove; }).length;
+  var minCount = rows.filter(function(r){ return r.aboveRate===minAbove; }).length;
+  var html = '<div class="compat-btns" role="group" aria-label="プレイヤー選択">' +
+    candidates.map(function(p){
+      return '<button type="button" class="compat-btn'+(p.id===selectedId?' active':'')+'" data-pid="'+p.id+'">'+esc(p.name)+'</button>';
+    }).join("") + '</div>';
+  html += '<div class="table-scroll"><table class="compat-table"><thead><tr>' +
+    '<th class="name">相手</th><th>同卓</th><th>平均pt</th><th>平均着順</th><th>相手より上</th><th>勝率</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var tag = '';
+    if(rows.length>1){
+      if(maxAbove===minAbove){
+        tag = '<span class="tag tag-tie">同率</span>';
+      } else if(r.aboveRate===maxAbove){
+        tag = '<span class="tag tag-good">好相性'+(maxCount>1?'（同率）':'')+'</span>';
+      } else if(r.aboveRate===minAbove){
+        tag = '<span class="tag tag-bad">苦手'+(minCount>1?'（同率）':'')+'</span>';
+      }
+    }
+    html += '<tr class="num"><td class="name">'+esc(r.name)+tag+'</td>' +
+      '<td>'+r.games+'回</td>' +
+      '<td class="'+(r.avgPt>0?'pos':r.avgPt<0?'neg':'')+'">'+(r.avgPt>0?'+':'')+r.avgPt.toFixed(1)+'</td>' +
+      '<td>'+r.avgRank.toFixed(2)+'</td>' +
+      '<td>'+fmtPct(r.aboveRate)+'</td>' +
+      '<td>'+fmtPct(r.winRate)+'</td></tr>';
+  });
+  html += '</tbody></table></div>';
+  area.innerHTML = html;
+  var btns = area.querySelectorAll(".compat-btn");
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener("click", function(){ renderCompat(parseInt(this.getAttribute("data-pid"),10)); });
+  }
+}
+
+function renderHistory(){
+  var area = document.getElementById("historyArea");
+  if(!DATA.games.length){ area.innerHTML = emptyBox("対局が登録されると、ここに履歴が新しい順に並びます。"); return; }
+  var nameOf = {}; DATA.players.forEach(function(p){ nameOf[p.id]=p.name; });
+  var sorted = DATA.games.slice().sort(function(a,b){ return compareGamesAsc(b, a); });
+  var html = '<div class="card">';
+  sorted.forEach(function(g){
+    var d = g.date.split("-"); var label = d[0]+"年"+parseInt(d[1],10)+"月"+parseInt(d[2],10)+"日";
+    var rows = g.results.slice().sort(function(a,b){ return a.rank - b.rank; }).map(function(r){
+      return '<div class="hist-row num"><span>'+r.rank+'着 '+esc(nameOf[r.playerId]||"")+'</span><span>'+fmtNum(r.raw)+'点 <b class="'+(r.points>0?'pos':r.points<0?'neg':'')+'">'+fmtPt(r.points)+'</b></span></div>';
+    }).join("");
+    html += '<div class="hist-item"><div class="hist-date">'+label+'</div><div class="hist-rows">'+rows+'</div></div>';
+  });
+  html += '</div>';
+  area.innerHTML = html;
+}
+
+/* 表示データから全セクションを再計算して描画する */
+function renderAll(){
+  document.getElementById("memberCount").textContent = DATA.players.length + "人";
+  document.getElementById("gameCount").textContent = DATA.games.length + "局";
+  var updated = DATA.updatedAt;
+  if(!updated){
+    DATA.games.forEach(function(g){ if(!updated || g.date > updated) updated = g.date; });
+  }
+  document.getElementById("updatedAt").textContent = updated ? fmtDateLabel(updated) : "—";
+  var stats = computeStats();
+  renderRanking(stats);
+  renderTopScores();
+  renderChart();
+  renderPersonal(stats);
+  renderCompat();
+  renderMonthly();
+  renderHistory();
+}
+
+/* Supabase から最新データを取得する。
+   公開リンクの埋め込み環境では外部取得が遮断されることがあるため、
+   失敗時は数回リトライし、それでも取れなければ埋め込みデータを表示したまま
+   その旨を小さく知らせる（エラー画面にはしない）。 */
+var syncState = "loading"; /* loading | live | fallback */
+function renderSyncStatus(){
+  var el = document.getElementById("syncStatus");
+  if(!el) return;
+  if(syncState === "live"){
+    el.textContent = "✓ 最新データを表示中です。";
+  } else if(syncState === "fallback"){
+    var d = DATA.updatedAt ? fmtDateLabel(DATA.updatedAt) : "";
+    el.textContent = "※ 自動更新に接続できなかったため、" + (d ? d + "時点の" : "保存済みの") + "データを表示しています。ページを再読み込みすると最新になることがあります。";
+  } else {
+    el.textContent = "最新データを確認中…";
+  }
+}
+
+var fetchInFlight = false, lastFetchAt = 0;
+function fetchLatest(attempt){
+  if(!SUPABASE_PUBLISHABLE_KEY){ syncState = "fallback"; renderSyncStatus(); return; }
+  attempt = attempt || 0;
+  if(attempt === 0){
+    if(fetchInFlight) return;
+    if(Date.now() - lastFetchAt < 15000 && syncState === "live") return;
+  }
+  fetchInFlight = true;
+  lastFetchAt = Date.now();
+  var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var timer = controller ? setTimeout(function(){ controller.abort(); }, 8000) : null;
+  fetch(SUPABASE_URL + "/rest/v1/rooms?code=eq.MAHJONGVIEW&select=state", {
+    method: "GET",
+    headers: { "apikey": SUPABASE_PUBLISHABLE_KEY },
+    cache: "no-store",
+    credentials: "omit",
+    signal: controller ? controller.signal : undefined
+  }).then(function(res){
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+  }).then(function(rows){
+    var state = (Array.isArray(rows) && rows.length && rows[0]) ? rows[0].state : null;
+    /* state が文字列で返る環境にも対応する */
+    if(typeof state === "string"){ try { state = JSON.parse(state); } catch(e){ state = null; } }
+    var normalized = state ? normalizeState(state) : null;
+    if(!normalized) throw new Error("invalid data");
+    DATA = normalized;
+    syncState = "live";
+    fetchInFlight = false;
+    renderAll();
+    renderSyncStatus();
+  }).catch(function(){
+    if(attempt < 2){
+      setTimeout(function(){ fetchLatest(attempt + 1); }, attempt === 0 ? 2000 : 5000);
+    } else {
+      fetchInFlight = false;
+      if(syncState !== "live") syncState = "fallback";
+      renderSyncStatus();
+    }
+  }).then(function(){
+    if(timer) clearTimeout(timer);
+  });
+}
+
+/* まず埋め込みデータを即表示し、取得できたら最新データに差し替える。
+   タブに戻ってきたときにも再取得する（開きっぱなしでも最新に追いつく）。 */
+renderAll();
+renderSyncStatus();
+fetchLatest();
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "visible") fetchLatest();
+});
+window.addEventListener("focus", function(){ fetchLatest(); });
+</script>
+</body>
+</html>
